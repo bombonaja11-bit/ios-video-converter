@@ -1,0 +1,49 @@
+name: Build unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build AwesomeApp (unsigned, iOS 17+)
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project AwesomeApp.xcodeproj \
+            -target AwesomeApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
+            build
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build -type d -name "*.app" | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP_PATH/Info.plist" || true
+          rm -rf Payload VideoConverter-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr VideoConverter-unsigned.ipa Payload
+          ls -lh VideoConverter-unsigned.ipa
+          shasum -a 256 VideoConverter-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VideoConverter-unsigned-ipa
+          path: VideoConverter-unsigned.ipa
