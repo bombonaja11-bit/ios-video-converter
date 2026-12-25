@@ -1,0 +1,40 @@
+workflows:
+  video-converter-unsigned-ipa:
+    name: Video Converter unsigned IPA (iOS 17)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build AwesomeApp unsigned
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild \
+            -project AwesomeApp.xcodeproj \
+            -target AwesomeApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 \
+            build
+      - name: Package and verify IPA
+        script: |
+          set -euo pipefail
+          APP_PATH=$(find build -type d -name "*.app" | head -n 1)
+          echo "App: $APP_PATH"
+          test -n "$APP_PATH"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_PATH/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP_PATH/Info.plist"
+          rm -rf Payload VideoConverter-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          zip -qr VideoConverter-unsigned.ipa Payload
+          ls -lh VideoConverter-unsigned.ipa
+          shasum -a 256 VideoConverter-unsigned.ipa
+    artifacts:
+      - VideoConverter-unsigned.ipa
